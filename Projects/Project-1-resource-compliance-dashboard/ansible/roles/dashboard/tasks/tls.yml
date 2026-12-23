@@ -1,0 +1,86 @@
+---
+- name: Generate dashboard TLS private key locally if missing
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - genrsa
+      - -out
+      - "{{ playbook_dir }}/../.secrets/tls/dashboard.key"
+      - "2048"
+    creates: "{{ playbook_dir }}/../.secrets/tls/dashboard.key"
+  delegate_to: localhost
+  become: false
+
+- name: Generate dashboard certificate signing request
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -new
+      - -key
+      - "{{ playbook_dir }}/../.secrets/tls/dashboard.key"
+      - -out
+      - "{{ playbook_dir }}/../.secrets/tls/dashboard.csr"
+      - -subj
+      - "/CN={{ ansible_host }}"
+  delegate_to: localhost
+  become: false
+  changed_when: true
+
+- name: Create dashboard certificate extensions
+  ansible.builtin.copy:
+    content: |
+      [v3_req]
+      basicConstraints=CA:FALSE
+      keyUsage=critical,digitalSignature,keyEncipherment
+      extendedKeyUsage=serverAuth
+      subjectAltName=IP:{{ ansible_host }}
+    dest: "{{ playbook_dir }}/../.secrets/tls/dashboard.ext"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+
+- name: Sign dashboard certificate using persistent local CA
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -req
+      - -in
+      - "{{ playbook_dir }}/../.secrets/tls/dashboard.csr"
+      - -CA
+      - "{{ playbook_dir }}/../.secrets/tls/ca.crt"
+      - -CAkey
+      - "{{ playbook_dir }}/../.secrets/tls/ca.key"
+      - -CAcreateserial
+      - -out
+      - "{{ playbook_dir }}/../.secrets/tls/dashboard.crt"
+      - -days
+      - "365"
+      - -sha256
+      - -extfile
+      - "{{ playbook_dir }}/../.secrets/tls/dashboard.ext"
+      - -extensions
+      - v3_req
+  delegate_to: localhost
+  become: false
+  changed_when: true
+  no_log: true
+
+- name: Install trusted dashboard certificate on EC2
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../.secrets/tls/dashboard.crt"
+    dest: /etc/pki/tls/certs/dashboard.crt
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Nginx
+
+- name: Install dashboard private key on EC2
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../.secrets/tls/dashboard.key"
+    dest: /etc/pki/tls/private/dashboard.key
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart Nginx

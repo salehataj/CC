@@ -3,7 +3,7 @@ server {
     listen 80;
     listen [::]:80;
 
-    server_name 54.254.183.33;
+    server_name {{ ansible_host }};
 
     return 301 https://$host$request_uri;
 }
@@ -12,7 +12,7 @@ server {
     listen 443 ssl;
     listen [::]:443 ssl;
 
-    server_name 54.254.183.33;
+    server_name {{ ansible_host }};
 
     root /var/www/html;
     index inventory.html;
@@ -35,7 +35,6 @@ server {
 
     location = /status.json {
         alias /opt/aws-resource-compliance-dashboard/reports/status.json;
-
         default_type application/json;
         add_header Cache-Control "no-store, no-cache, must-revalidate" always;
         add_header X-Content-Type-Options nosniff always;
@@ -50,3 +49,4 @@ server {
         deny all;
     }
 }
+

@@ -47,40 +47,8 @@
     group: root
     mode: "0700"
 
-- name: Generate self-signed dashboard TLS certificate
-  ansible.builtin.command:
-    argv:
-      - openssl
-      - req
-      - -x509
-      - -nodes
-      - -days
-      - "365"
-      - -newkey
-      - rsa:2048
-      - -keyout
-      - /etc/pki/tls/private/dashboard.key
-      - -out
-      - /etc/pki/tls/certs/dashboard.crt
-      - -subj
-      - /CN=54.254.183.33
-      - -addext
-      - subjectAltName=IP:54.254.183.33
-    creates: /etc/pki/tls/certs/dashboard.crt
-
-- name: Protect dashboard TLS private key
-  ansible.builtin.file:
-    path: /etc/pki/tls/private/dashboard.key
-    owner: root
-    group: root
-    mode: "0600"
-
-- name: Set dashboard certificate permissions
-  ansible.builtin.file:
-    path: /etc/pki/tls/certs/dashboard.crt
-    owner: root
-    group: root
-    mode: "0644"
+- name: Configure trusted dashboard TLS certificate
+  ansible.builtin.include_tasks: tls.yml
 
 - name: Deploy inventory dashboard page
   ansible.builtin.template:
@@ -133,6 +101,7 @@
     name: nginx
     state: started
     enabled: true
+
 - name: Create compliance collector directory
   ansible.builtin.file:
     path: /opt/aws-resource-compliance-dashboard/bin
@@ -148,6 +117,7 @@
     owner: root
     group: root
     mode: "0755"
+
 - name: Deploy compliance collector systemd service
   ansible.builtin.template:
     src: aws-compliance-collector.service.j2
@@ -170,3 +140,4 @@
     daemon_reload: true
     enabled: true
     state: started
+
