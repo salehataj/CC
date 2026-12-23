@@ -1,0 +1,35 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# AWS credentials
+.aws/
+.env
+
+# Private keys and certificates
+*.pem
+*.key
+*.crt
+
+# Ansible
+*.retry
+
+# Operating system and editors
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Generated files
+__pycache__/
+*.pyc
+
+# Temporary files
+*.tmp
+*.log
