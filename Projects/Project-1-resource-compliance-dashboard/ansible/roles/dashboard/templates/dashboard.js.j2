@@ -1,0 +1,294 @@
+
+"use strict";
+
+const REFRESH_INTERVAL = 10000;
+const STALE_AFTER_SECONDS = 120;
+
+function getElement(id) {
+    return document.getElementById(id);
+}
+
+function createCell(value) {
+    const cell = document.createElement("td");
+    cell.textContent = value === null || value === undefined
+        ? "N/A"
+        : String(value);
+    return cell;
+}
+
+function createStatusCell(value) {
+    const cell = createCell(value);
+
+    if (value === "PASS" || value === "HEALTHY" || value === "running") {
+        cell.className = "pass";
+    } else if (
+        value === "FAIL" ||
+        value === "UNHEALTHY" ||
+        value === "stopped" ||
+        value === "stopping"
+    ) {
+        cell.className = "fail";
+    }
+
+    return cell;
+}
+
+function formatList(items) {
+    if (!Array.isArray(items) || items.length === 0) {
+        return "None";
+    }
+
+    return items.join(", ");
+}
+
+function setText(id, value) {
+    const element = getElement(id);
+
+    if (element) {
+        element.textContent = value ?? "N/A";
+    }
+}
+
+function updateStatus(element, value) {
+    if (!element) {
+        return;
+    }
+
+    element.textContent = value ?? "UNKNOWN";
+    element.className = value === "PASS" || value === "HEALTHY"
+        ? "pass"
+        : "fail";
+}
+
+function updateInventory(data) {
+    const table = getElement("instanceTable");
+
+    if (!table) {
+        return;
+    }
+
+    table.replaceChildren();
+
+    for (const instance of data.instances || []) {
+        const row = document.createElement("tr");
+
+        row.appendChild(createCell(instance.instance_id));
+        row.appendChild(createCell(instance.private_ip));
+        row.appendChild(createCell(instance.role));
+        row.appendChild(createStatusCell(instance.state));
+
+        const tags = instance.tags || {};
+        const tagText = Object.entries(tags)
+            .map(([key, value]) => `${key}: ${value ?? "MISSING"}`)
+            .join("\n");
+
+        row.appendChild(createCell(tagText));
+        row.appendChild(
+            createCell(formatList(instance.security_groups))
+        );
+        row.appendChild(createStatusCell(instance.nginx_health));
+        row.appendChild(createStatusCell(instance.compliance));
+
+        table.appendChild(row);
+    }
+
+    if (!data.instances || data.instances.length === 0) {
+        const row = document.createElement("tr");
+        const cell = createCell("No instances found.");
+        cell.colSpan = 8;
+        row.appendChild(cell);
+        table.appendChild(row);
+    }
+
+    setText("totalInstances", data.instances?.length ?? 0);
+
+    const running = (data.instances || [])
+        .filter(instance => instance.state === "running").length;
+
+    setText("runningInstances", running);
+    updateStatus(getElement("overallStatus"), data.overall_status);
+}
+
+function updateCompliance(data) {
+    const table = getElement("complianceTable");
+
+    if (!table) {
+        return;
+    }
+
+    table.replaceChildren();
+
+    const instances = data.instances || [];
+
+    for (const instance of instances) {
+        const row = document.createElement("tr");
+
+        row.appendChild(createCell(instance.instance_id));
+        row.appendChild(createCell(instance.role));
+        row.appendChild(createStatusCell(instance.state));
+        row.appendChild(createCell(formatList(instance.missing_tags)));
+        row.appendChild(createCell(formatList(instance.tag_mismatches)));
+        row.appendChild(
+            createCell(formatList(instance.security_group_violations))
+        );
+        row.appendChild(createStatusCell(instance.nginx_health));
+        row.appendChild(createStatusCell(instance.compliance));
+
+        table.appendChild(row);
+    }
+
+    if (instances.length === 0) {
+        const row = document.createElement("tr");
+        const cell = createCell("No compliance information available.");
+        cell.colSpan = 8;
+        row.appendChild(cell);
+        table.appendChild(row);
+    }
+
+    const passed = instances.filter(
+        instance => instance.compliance === "PASS"
+    ).length;
+
+    const failed = instances.filter(
+        instance => instance.compliance === "FAIL"
+    ).length;
+
+    setText("instanceCount", instances.length);
+    setText("passCount", passed);
+    setText("failCount", failed);
+
+    updateStatus(getElement("overallStatus"), data.overall_status);
+
+    setText("project", data.project);
+    setText("environment", data.environment);
+    setText("vpcId", data.vpc_id);
+    setText("expectedCount", data.expected_instance_count);
+
+    updateStatus(
+        getElement("countCheck"),
+        data.instance_count_check
+    );
+
+    setText("collectedAt", data.collected_at);
+}
+
+function updatePorts(data) {
+    const table = getElement("portsTable");
+
+    if (!table) {
+        return;
+    }
+
+    table.replaceChildren();
+
+    let portCount = 0;
+
+    for (const instance of data.instances || []) {
+        for (const rule of instance.exposed_ports || []) {
+            const row = document.createElement("tr");
+
+            row.appendChild(createCell(instance.instance_id));
+            row.appendChild(createCell(rule.security_group));
+            row.appendChild(createCell(rule.protocol));
+            row.appendChild(createCell(rule.from_port));
+            row.appendChild(createCell(rule.to_port));
+            row.appendChild(
+                createCell(formatList(rule.sources))
+            );
+
+            table.appendChild(row);
+            portCount++;
+        }
+    }
+
+    if (portCount === 0) {
+        const row = document.createElement("tr");
+        const cell = createCell("No inbound rules found.");
+        cell.colSpan = 6;
+        row.appendChild(cell);
+        table.appendChild(row);
+    }
+}
+
+function updateFreshness(data) {
+    const collectedAt = new Date(data.collected_at);
+    const now = Date.now();
+
+    if (Number.isNaN(collectedAt.getTime())) {
+        setText("freshness", "INVALID TIMESTAMP");
+        return;
+    }
+
+    const ageSeconds = Math.max(
+        0,
+        Math.floor((now - collectedAt.getTime()) / 1000)
+    );
+
+    if (ageSeconds > STALE_AFTER_SECONDS) {
+        setText(
+            "freshness",
+            `STALE - Last report is ${ageSeconds} seconds old`
+        );
+
+        const freshness = getElement("freshness");
+
+        if (freshness) {
+            freshness.className = "fail";
+        }
+    } else {
+        setText("freshness", `FRESH - ${ageSeconds} seconds old`);
+
+        const freshness = getElement("freshness");
+
+        if (freshness) {
+            freshness.className = "pass";
+        }
+    }
+}
+
+async function loadDashboard() {
+    const errorElement = getElement("error");
+
+    try {
+        const response = await fetch(
+            `/status.json?_=${Date.now()}`,
+            {
+                cache: "no-store"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`HTTP error: ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data.instances)) {
+            throw new Error("Invalid compliance report format.");
+        }
+
+        updateInventory(data);
+        updateCompliance(data);
+        updatePorts(data);
+        updateFreshness(data);
+
+        setText("lastUpdated", `Browser refreshed: ${new Date().toLocaleTimeString()}`);
+
+        if (errorElement) {
+            errorElement.textContent = "";
+        }
+
+    } catch (error) {
+        console.error("Dashboard update failed:", error);
+
+        if (errorElement) {
+            errorElement.textContent =
+                "Unable to load the latest compliance report. Retrying automatically.";
+        }
+
+        setText("freshness", "DATA UNAVAILABLE");
+    }
+}
+
+loadDashboard();
+setInterval(loadDashboard, REFRESH_INTERVAL);

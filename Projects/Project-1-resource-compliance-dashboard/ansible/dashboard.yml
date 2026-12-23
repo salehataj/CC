@@ -1,0 +1,9 @@
+
+---
+- name: Configure AWS Resource Compliance Dashboard
+  hosts: aws_ec2
+  become: true
+  gather_facts: true
+
+  roles:
+    - dashboard

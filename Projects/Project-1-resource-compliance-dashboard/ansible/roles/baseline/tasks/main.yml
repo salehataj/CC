@@ -1,0 +1,32 @@
+---
+- name: Install Nginx web server
+  ansible.builtin.dnf:
+    name: nginx
+    state: present
+
+- name: Enable and start Nginx
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
+
+- name: Create Nginx health-check webpage
+  ansible.builtin.template:
+    src: health.html.j2
+    dest: /usr/share/nginx/html/health.html
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Verify Nginx health endpoint
+  ansible.builtin.uri:
+    url: http://127.0.0.1/health.html
+    method: GET
+    status_code: 200
+    return_content: true
+  register: nginx_health
+  changed_when: false
+
+- name: Display Nginx health result
+  ansible.builtin.debug:
+    msg: "Nginx is healthy on {{ inventory_hostname }}"

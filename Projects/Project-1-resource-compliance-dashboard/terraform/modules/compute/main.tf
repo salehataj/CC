@@ -30,6 +30,55 @@ resource "aws_key_pair" "project" {
   })
 }
 
+# IAM role trusted by EC2.
+resource "aws_iam_role" "dashboard" {
+  name = "${var.name_prefix}-dash-ro"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = {
+        Service = "ec2.amazonaws.com"
+      }
+      Action = "sts:AssumeRole"
+    }]
+  })
+
+  tags = merge(var.common_tags, {
+    Name = "${var.name_prefix}-dashboard-readonly-role"
+  })
+}
+
+# Allow the dashboard collector to read EC2 inventory.
+resource "aws_iam_role_policy" "dashboard_readonly" {
+  name = "${var.name_prefix}-ec2-inventory-readonly"
+  role = aws_iam_role.dashboard.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "ec2:DescribeInstances",
+        "ec2:DescribeSecurityGroups",
+        "sts:GetCallerIdentity"
+      ]
+      Resource = "*"
+    }]
+  })
+}
+
+# Instance profile makes the IAM role available to dashboard EC2.
+resource "aws_iam_instance_profile" "dashboard" {
+  name = "${var.name_prefix}-dashboard-profile"
+  role = aws_iam_role.dashboard.name
+
+  tags = merge(var.common_tags, {
+    Name = "${var.name_prefix}-dashboard-profile"
+  })
+}
+
 # Create the dashboard EC2 instance.
 resource "aws_instance" "dashboard" {
   ami                         = data.aws_ami.amazon_linux.id
@@ -37,6 +86,7 @@ resource "aws_instance" "dashboard" {
   subnet_id                   = var.subnet_id
   vpc_security_group_ids      = [var.dashboard_security_group_id]
   key_name                    = aws_key_pair.project.key_name
+  iam_instance_profile        = aws_iam_instance_profile.dashboard.name
   associate_public_ip_address = true
 
   user_data = <<-EOF

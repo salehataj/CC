@@ -1,0 +1,245 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AWS Compliance Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            font-family: Arial, sans-serif;
+            background: #f3f6fa;
+            color: #1f2937;
+        }
+
+        header {
+            background: #172554;
+            color: white;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+        }
+
+        header h1 {
+            margin-top: 0;
+        }
+
+        nav {
+            margin-bottom: 20px;
+        }
+
+        nav a {
+            display: inline-block;
+            margin-right: 12px;
+            padding: 10px 16px;
+            background: #dbeafe;
+            color: #1e40af;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: bold;
+        }
+
+        nav a.active {
+            background: #1d4ed8;
+            color: white;
+        }
+
+        .overview {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .card {
+            flex: 1;
+            min-width: 180px;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px #00000012;
+        }
+
+        .card h3 {
+            color: #64748b;
+            margin-top: 0;
+        }
+
+        .card p {
+            font-size: 23px;
+            font-weight: bold;
+            margin-bottom: 0;
+        }
+
+        .panel {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 6px #00000012;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 850px;
+        }
+
+        th, td {
+            padding: 13px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: #eff6ff;
+            color: #1e3a8a;
+        }
+
+        .pass {
+            color: #15803d;
+            font-weight: bold;
+        }
+
+        .fail {
+            color: #dc2626;
+            font-weight: bold;
+        }
+
+        .neutral {
+            color: #64748b;
+        }
+
+        pre {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        #error {
+            color: #dc2626;
+            font-weight: bold;
+        }
+
+        .footer {
+            margin-top: 20px;
+            color: #64748b;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>AWS Resource Compliance Dashboard</h1>
+    <p>Security, configuration and resource compliance monitoring</p>
+</header>
+
+<nav>
+    <a href="/inventory.html">EC2 Inventory</a>
+    <a href="/compliance.html" class="active">Compliance Report</a>
+</nav>
+
+<section class="overview">
+
+    <div class="card">
+        <h3>Overall Status</h3>
+        <p id="overallStatus" class="neutral">Loading...</p>
+    </div>
+
+    <div class="card">
+        <h3>Instance Count</h3>
+        <p id="instanceCount">--</p>
+    </div>
+
+    <div class="card">
+        <h3>Compliant Instances</h3>
+        <p id="passCount">--</p>
+    </div>
+
+    <div class="card">
+        <h3>Failed Instances</h3>
+        <p id="failCount">--</p>
+    </div>
+
+</section>
+
+<section class="panel">
+    <h2>Collection Information</h2>
+
+    <p><strong>Project:</strong> <span id="project">--</span></p>
+    <p><strong>Environment:</strong> <span id="environment">--</span></p>
+    <p><strong>VPC ID:</strong> <span id="vpcId">--</span></p>
+    <p><strong>Expected Instances:</strong> <span id="expectedCount">--</span></p>
+    <p><strong>Instance Count Check:</strong> <span id="countCheck">--</span></p>
+    <p><strong>Last Collection:</strong> <span id="collectedAt">--</span></p>
+    <p><strong>Report Freshness:</strong> <span id="freshness">--</span></p>
+    <p id="error"></p>
+</section>
+
+<section class="panel">
+    <h2>Instance Compliance Details</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Instance ID</th>
+                <th>Role</th>
+                <th>State</th>
+                <th>Missing Tags</th>
+                <th>Tag Mismatches</th>
+                <th>Security Group Violations</th>
+                <th>Nginx Health</th>
+                <th>Compliance</th>
+            </tr>
+        </thead>
+
+        <tbody id="complianceTable">
+            <tr>
+                <td colspan="8">Waiting for compliance data...</td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="panel">
+    <h2>Exposed Ports and Security Rules</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Instance ID</th>
+                <th>Security Group</th>
+                <th>Protocol</th>
+                <th>From Port</th>
+                <th>To Port</th>
+                <th>Sources</th>
+            </tr>
+        </thead>
+
+        <tbody id="portsTable">
+            <tr>
+                <td colspan="6">Waiting for security information...</td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+<p class="footer">
+    Automatic refresh interval: 10 seconds.
+    <span id="lastUpdated">Waiting for first update...</span>
+</p>
+
+<script src="/dashboard.js"></script>
+
+</body>
+</html>

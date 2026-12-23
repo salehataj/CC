@@ -1,0 +1,172 @@
+
+---
+- name: Install Nginx and OpenSSL
+  ansible.builtin.dnf:
+    name:
+      - nginx
+      - openssl
+    state: present
+
+- name: Create dashboard website directory
+  ansible.builtin.file:
+    path: /var/www/html
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create dashboard application directory
+  ansible.builtin.file:
+    path: /opt/aws-resource-compliance-dashboard
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create sanitized report directory
+  ansible.builtin.file:
+    path: /opt/aws-resource-compliance-dashboard/reports
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create TLS certificate directory
+  ansible.builtin.file:
+    path: /etc/pki/tls/certs
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create TLS private key directory
+  ansible.builtin.file:
+    path: /etc/pki/tls/private
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Generate self-signed dashboard TLS certificate
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -x509
+      - -nodes
+      - -days
+      - "365"
+      - -newkey
+      - rsa:2048
+      - -keyout
+      - /etc/pki/tls/private/dashboard.key
+      - -out
+      - /etc/pki/tls/certs/dashboard.crt
+      - -subj
+      - /CN=54.254.183.33
+      - -addext
+      - subjectAltName=IP:54.254.183.33
+    creates: /etc/pki/tls/certs/dashboard.crt
+
+- name: Protect dashboard TLS private key
+  ansible.builtin.file:
+    path: /etc/pki/tls/private/dashboard.key
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Set dashboard certificate permissions
+  ansible.builtin.file:
+    path: /etc/pki/tls/certs/dashboard.crt
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy inventory dashboard page
+  ansible.builtin.template:
+    src: inventory.html.j2
+    dest: /var/www/html/inventory.html
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy compliance dashboard page
+  ansible.builtin.template:
+    src: compliance.html.j2
+    dest: /var/www/html/compliance.html
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy dashboard JavaScript
+  ansible.builtin.template:
+    src: dashboard.js.j2
+    dest: /var/www/html/dashboard.js
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy dashboard health page
+  ansible.builtin.template:
+    src: health.html.j2
+    dest: /var/www/html/health.html
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy dashboard Nginx HTTPS configuration
+  ansible.builtin.template:
+    src: compliance-dashboard.conf.j2
+    dest: /etc/nginx/conf.d/compliance-dashboard.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Nginx
+
+- name: Validate Nginx configuration
+  ansible.builtin.command:
+    cmd: nginx -t
+  changed_when: false
+
+- name: Enable and start Nginx
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
+- name: Create compliance collector directory
+  ansible.builtin.file:
+    path: /opt/aws-resource-compliance-dashboard/bin
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy compliance collector script
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/collect_compliance.sh"
+    dest: /opt/aws-resource-compliance-dashboard/bin/collect_compliance.sh
+    owner: root
+    group: root
+    mode: "0755"
+- name: Deploy compliance collector systemd service
+  ansible.builtin.template:
+    src: aws-compliance-collector.service.j2
+    dest: /etc/systemd/system/aws-compliance-collector.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy compliance collector systemd timer
+  ansible.builtin.template:
+    src: aws-compliance-collector.timer.j2
+    dest: /etc/systemd/system/aws-compliance-collector.timer
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable and start automatic compliance collection
+  ansible.builtin.systemd_service:
+    name: aws-compliance-collector.timer
+    daemon_reload: true
+    enabled: true
+    state: started

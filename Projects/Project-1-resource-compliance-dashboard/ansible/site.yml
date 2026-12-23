@@ -1,0 +1,8 @@
+---
+- name: Configure Nginx on managed EC2 instances
+  hosts: aws_ec2
+  become: true
+  gather_facts: true
+
+  roles:
+    - baseline

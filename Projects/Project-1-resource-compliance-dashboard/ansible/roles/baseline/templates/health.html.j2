@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AWS Managed Server Health</title>
+</head>
+<body>
+    <h1>AWS Managed Server</h1>
+
+    <h2>Nginx Health Status: HEALTHY</h2>
+
+    <p>Project: AWS Resource Inventory and Compliance Dashboard</p>
+
+    <p>Instance ID: {{ inventory_hostname }}</p>
+
+    <p>Private IP: {{ ansible_default_ipv4.address }}</p>
+
+    <p>Server Role: Managed EC2</p>
+
+    <p>Managed By: Ansible</p>
+</body>
+</html>

@@ -1,0 +1,18 @@
+
+---
+plugin: amazon.aws.aws_ec2
+
+regions:
+  - ap-southeast-1
+
+filters:
+  tag:Project: aws-resource-compliance-dashboard
+  tag:Environment: development
+  tag:Role: Dashboard
+  instance-state-name: running
+
+hostnames:
+  - instance-id
+
+compose:
+  ansible_host: public_ip_address
