@@ -1,0 +1,194 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AWS Resource Inventory Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            font-family: Arial, sans-serif;
+            background: #f3f6fa;
+            color: #1f2937;
+        }
+
+        header {
+            background: #172554;
+            color: white;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+        }
+
+        header h1 {
+            margin: 0 0 10px;
+        }
+
+        nav {
+            margin-bottom: 20px;
+        }
+
+        nav a {
+            display: inline-block;
+            margin-right: 12px;
+            padding: 10px 16px;
+            background: #dbeafe;
+            color: #1e40af;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: bold;
+        }
+
+        nav a.active {
+            background: #1d4ed8;
+            color: white;
+        }
+
+        .summary {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .summary-card {
+            flex: 1;
+            min-width: 160px;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px #00000012;
+        }
+
+        .summary-card h3 {
+            margin-top: 0;
+            color: #64748b;
+        }
+
+        .summary-card p {
+            font-size: 25px;
+            font-weight: bold;
+            margin-bottom: 0;
+        }
+
+        .panel {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px #00000012;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 900px;
+        }
+
+        th, td {
+            padding: 13px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: #eff6ff;
+            color: #1e3a8a;
+        }
+
+        .pass {
+            color: #15803d;
+            font-weight: bold;
+        }
+
+        .fail {
+            color: #dc2626;
+            font-weight: bold;
+        }
+
+        .footer {
+            margin-top: 20px;
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        #error {
+            color: #dc2626;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>AWS Resource Inventory Dashboard</h1>
+    <p>Live inventory of project AWS EC2 resources</p>
+</header>
+
+<nav>
+    <a href="/inventory.html" class="active">EC2 Inventory</a>
+    <a href="/compliance.html">Compliance Report</a>
+</nav>
+
+<section class="summary">
+    <div class="summary-card">
+        <h3>Total Instances</h3>
+        <p id="totalInstances">--</p>
+    </div>
+
+    <div class="summary-card">
+        <h3>Running Instances</h3>
+        <p id="runningInstances">--</p>
+    </div>
+
+    <div class="summary-card">
+        <h3>Overall Compliance</h3>
+        <p id="overallStatus">--</p>
+    </div>
+</section>
+
+<section class="panel">
+    <h2>EC2 Instance Inventory</h2>
+
+    <p id="error"></p>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Instance ID</th>
+                <th>Private IP</th>
+                <th>Role</th>
+                <th>State</th>
+                <th>Required Tags</th>
+                <th>Security Groups</th>
+                <th>Nginx Health</th>
+                <th>Compliance</th>
+            </tr>
+        </thead>
+
+        <tbody id="instanceTable">
+            <tr>
+                <td colspan="8">Waiting for inventory data...</td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+<p class="footer">
+    Automatic refresh interval: 10 seconds.
+    <span id="lastUpdated">Waiting for first update...</span>
+</p>
+
+<script src="/dashboard.js"></script>
+
+</body>
+</html>
