@@ -2,7 +2,15 @@
 - name: Configure Nginx on managed EC2 instances
   hosts: aws_ec2
   become: true
-  gather_facts: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Wait for EC2 SSH connection
+      ansible.builtin.wait_for_connection:
+        timeout: 600
+
+    - name: Gather system facts
+      ansible.builtin.setup:
 
   roles:
     - baseline

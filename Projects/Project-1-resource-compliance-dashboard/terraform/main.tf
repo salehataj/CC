@@ -42,3 +42,21 @@ module "compute" {
 
   public_key = file(pathexpand("~/.ssh/project1-aws-key.pub"))
 }
+# Automatically configure EC2 instances using Ansible
+resource "terraform_data" "ansible_configuration" {
+  triggers_replace = [
+    module.compute.dashboard_instance_id,
+    join(",", module.compute.managed_instance_ids)
+  ]
+
+  depends_on = [module.compute]
+
+  provisioner "local-exec" {
+    working_dir = "${path.root}/.."
+
+    command = <<-EOT
+  ANSIBLE_HOST_KEY_CHECKING=False .venv/bin/ansible-playbook ansible/site.yml &&
+  ANSIBLE_HOST_KEY_CHECKING=False .venv/bin/ansible-playbook -i ansible/inventory/aws_dashboard.aws_ec2.yml ansible/dashboard.yml
+EOT
+  }
+}
