@@ -1,6 +1,6 @@
-
 terraform {
   required_version = ">= 1.5.0"
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"
@@ -42,11 +42,25 @@ module "compute" {
 
   public_key = file(pathexpand("~/.ssh/project1-aws-key.pub"))
 }
+
 # Automatically configure EC2 instances using Ansible
 resource "terraform_data" "ansible_configuration" {
   triggers_replace = [
     module.compute.dashboard_instance_id,
-    join(",", module.compute.managed_instance_ids)
+    join(",", module.compute.managed_instance_ids),
+
+    # Detect changes in every Ansible source file.
+    sha256(join("", [
+      for file in sort(tolist(fileset("${path.root}/../ansible", "**"))) :
+      "${file}:${filesha256("${path.root}/../ansible/${file}")}"
+    ])),
+
+    # Detect changes in deployment and collector scripts.
+    filesha256("${path.root}/../scripts/deploy_ansible.sh"),
+    filesha256("${path.root}/../scripts/collect_compliance.sh"),
+
+    # Detect changes in Ansible configuration.
+    filesha256("${path.root}/../ansible.cfg")
   ]
 
   depends_on = [module.compute]
@@ -54,9 +68,6 @@ resource "terraform_data" "ansible_configuration" {
   provisioner "local-exec" {
     working_dir = "${path.root}/.."
 
-    command = <<-EOT
-  ANSIBLE_HOST_KEY_CHECKING=False .venv/bin/ansible-playbook ansible/site.yml &&
-  ANSIBLE_HOST_KEY_CHECKING=False .venv/bin/ansible-playbook -i ansible/inventory/aws_dashboard.aws_ec2.yml ansible/dashboard.yml
-EOT
+    command = "bash scripts/deploy_ansible.sh"
   }
 }

@@ -11,21 +11,46 @@
   delegate_to: localhost
   become: false
 
-- name: Generate dashboard certificate signing request
+- name: Check whether dashboard certificate exists locally
+  ansible.builtin.stat:
+    path: "{{ playbook_dir }}/../.secrets/tls/dashboard.crt"
+  register: dashboard_cert_stat
+  delegate_to: localhost
+  become: false
+
+- name: Check existing certificate IP address
   ansible.builtin.command:
     argv:
       - openssl
-      - req
-      - -new
-      - -key
-      - "{{ playbook_dir }}/../.secrets/tls/dashboard.key"
-      - -out
-      - "{{ playbook_dir }}/../.secrets/tls/dashboard.csr"
-      - -subj
-      - "/CN={{ ansible_host }}"
+      - x509
+      - -in
+      - "{{ playbook_dir }}/../.secrets/tls/dashboard.crt"
+      - -noout
+      - -checkip
+      - "{{ ansible_host }}"
+  register: dashboard_cert_ip_check
+  changed_when: false
+  failed_when: false
+  when: dashboard_cert_stat.stat.exists
   delegate_to: localhost
   become: false
-  changed_when: true
+
+- name: Check existing certificate expiry
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "{{ playbook_dir }}/../.secrets/tls/dashboard.crt"
+      - -noout
+      - -checkend
+      - "2592000"
+  register: dashboard_cert_expiry_check
+  changed_when: false
+  failed_when: false
+  when: dashboard_cert_stat.stat.exists
+  delegate_to: localhost
+  become: false
 
 - name: Create dashboard certificate extensions
   ansible.builtin.copy:
@@ -40,7 +65,24 @@
   delegate_to: localhost
   become: false
 
-- name: Sign dashboard certificate using persistent local CA
+- name: Generate certificate signing request when required
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -new
+      - -key
+      - "{{ playbook_dir }}/../.secrets/tls/dashboard.key"
+      - -out
+      - "{{ playbook_dir }}/../.secrets/tls/dashboard.csr"
+      - -subj
+      - "/CN={{ ansible_host }}"
+  when:
+    - not dashboard_cert_stat.stat.exists or (dashboard_cert_ip_check.rc | default(1)) != 0 or (dashboard_cert_expiry_check.rc | default(1)) != 0
+  delegate_to: localhost
+  become: false
+
+- name: Sign dashboard certificate using persistent local CA when required
   ansible.builtin.command:
     argv:
       - openssl
@@ -62,9 +104,10 @@
       - "{{ playbook_dir }}/../.secrets/tls/dashboard.ext"
       - -extensions
       - v3_req
+  when:
+    - not dashboard_cert_stat.stat.exists or (dashboard_cert_ip_check.rc | default(1)) != 0 or (dashboard_cert_expiry_check.rc | default(1)) != 0
   delegate_to: localhost
   become: false
-  changed_when: true
   no_log: true
 
 - name: Install trusted dashboard certificate on EC2

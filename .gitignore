@@ -1,0 +1,3 @@
+# Private project backups - never commit
+/aws-dashboard-private-backup.tar.gz
+/aws-dashboard-private-backup.tar.gz.enc

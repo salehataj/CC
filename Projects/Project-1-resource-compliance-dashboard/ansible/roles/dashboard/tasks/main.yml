@@ -118,26 +118,45 @@
     group: root
     mode: "0755"
 
-- name: Deploy compliance collector systemd service
-  ansible.builtin.template:
-    src: aws-compliance-collector.service.j2
-    dest: /etc/systemd/system/aws-compliance-collector.service
-    owner: root
-    group: root
-    mode: "0644"
+- name: Install cron package
+  ansible.builtin.dnf:
+    name: cronie
+    state: present
 
-- name: Deploy compliance collector systemd timer
-  ansible.builtin.template:
-    src: aws-compliance-collector.timer.j2
-    dest: /etc/systemd/system/aws-compliance-collector.timer
-    owner: root
-    group: root
-    mode: "0644"
+- name: Check whether legacy collector timer exists
+  ansible.builtin.stat:
+    path: /etc/systemd/system/aws-compliance-collector.timer
+  register: legacy_timer_unit
 
-- name: Enable and start automatic compliance collection
+- name: Stop and disable old systemd collector timer
   ansible.builtin.systemd_service:
     name: aws-compliance-collector.timer
+    enabled: false
+    state: stopped
+  when: legacy_timer_unit.stat.exists
+
+- name: Remove old systemd collector unit files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/aws-compliance-collector.service
+    - /etc/systemd/system/aws-compliance-collector.timer
+
+- name: Reload systemd after removing old collector units
+  ansible.builtin.systemd_service:
     daemon_reload: true
+
+- name: Enable and start cron service
+  ansible.builtin.systemd_service:
+    name: crond
     enabled: true
     state: started
+
+- name: Schedule compliance collection every minute
+  ansible.builtin.cron:
+    name: AWS resource compliance collection
+    user: root
+    minute: "*"
+    job: "AWS_DEFAULT_REGION=ap-southeast-1 /opt/aws-resource-compliance-dashboard/bin/collect_compliance.sh >> /var/log/aws-compliance-collector.log 2>&1"
 

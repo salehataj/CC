@@ -1,407 +1,472 @@
 # AWS Resource Inventory and Compliance Dashboard
 
-## 1. Project Overview
+## 1. Introduction
 
-The AWS Resource Inventory and Compliance Dashboard is a live, read-only HTTPS web application that monitors AWS EC2 instances and checks their compliance status.
+This project implements a live, read-only AWS Resource Inventory and Compliance Dashboard. It monitors selected EC2 instances and displays their operational status, required tags, security group exposure, and HTTP health-check results.
 
-The project uses:
+The infrastructure is provisioned using Terraform, configured using Ansible, and monitored by a Bash collector that uses the AWS CLI. Nginx provides trusted HTTPS access to the dashboard.
 
-- **Terraform** to provision AWS infrastructure.
-- **Ansible** to configure the dashboard and managed EC2 instances.
-- **AWS CLI and Bash** to collect inventory and compliance information.
-- **Nginx** to serve the dashboard over HTTPS.
-- **HTML, CSS and JavaScript** to display live inventory and compliance results.
-- **systemd timers** to schedule automatic compliance collection.
-- **Git and GitHub** for version control and collaboration.
+## 2. Project Objectives
 
-The dashboard automatically retrieves the latest compliance report every 10 seconds without requiring a page reload. The collector runs independently every 60 seconds.
+- Provision AWS infrastructure using Terraform.
+- Configure EC2 instances using Ansible.
+- Discover AWS instances using Ansible dynamic inventory.
+- Monitor required AWS resource tags.
+- Detect unexpected public network access.
+- Check EC2 instance states.
+- Perform HTTP health checks on managed servers.
+- Publish a live JSON compliance report.
+- Display inventory and compliance results through a browser dashboard.
+- Automatically refresh dashboard data without reloading the page.
+- Secure dashboard access using HTTPS.
+- Verify PASS, FAIL, and recovery scenarios.
 
-## 2. Project Architecture
+## 3. Architecture
 
-The infrastructure consists of:
+The project contains three EC2 instances:
 
-- One AWS VPC.
+1. Dashboard server: hosts Nginx, the dashboard interface, and the compliance collector.
+2. Managed server 1: monitored by the collector.
+3. Managed server 2: monitored by the collector.
+
+Terraform creates the AWS infrastructure. Ansible configures the servers. A scheduled Bash collector retrieves AWS information and performs compliance checks. The dashboard reads the generated JSON report over HTTPS.
+
+### Data flow
+
+1. Terraform provisions the VPC, subnet, security groups, and EC2 instances.
+2. Ansible discovers and configures the managed servers.
+3. Ansible configures the dashboard server.
+4. Cron schedules the Bash collector to run every minute.
+5. The collector checks EC2 states, required tags, security group rules, and HTTP health.
+6. The collector publishes the completed JSON report.
+7. The browser dashboard retrieves the report over HTTPS.
+8. JavaScript refreshes the displayed information automatically every 10 seconds.
+
+## 4. Technologies Used
+
+| Technology | Purpose |
+|---|---|
+| AWS EC2 | Virtual servers |
+| AWS VPC | Network isolation |
+| AWS Security Groups | Network access control |
+| AWS IAM | Read-only monitoring permissions |
+| Terraform | Infrastructure as Code |
+| Ansible | Server configuration and automation |
+| Ansible Dynamic Inventory | Automatic EC2 discovery |
+| Bash | Compliance collection script |
+| AWS CLI | AWS resource information |
+| Nginx | Web server and HTTPS |
+| HTML | Dashboard structure |
+| CSS | Dashboard styling |
+| JavaScript | Live data updates |
+| JSON | Compliance report format |
+| Git and GitHub | Version control |
+
+## 5. AWS Infrastructure
+
+The project provisions:
+
+- One VPC.
 - One public subnet.
-- One Internet Gateway.
+- One internet gateway.
 - One route table.
-- One dashboard EC2 instance.
-- Two managed EC2 instances.
-- Security groups controlling network access.
-- An IAM read-only role attached to the dashboard instance.
+- Three EC2 instances.
+- Security groups for controlled access.
+- An IAM role and instance profile for read-only AWS monitoring access.
 
-### Architecture workflow
+### Required resource tags
 
-1. Terraform creates the AWS network and EC2 infrastructure.
-2. Ansible configures Nginx on the two managed instances.
-3. Ansible deploys the HTTPS dashboard on the dashboard instance.
-4. A Bash script uses AWS CLI to retrieve EC2 and security-group information.
-5. The collector checks instance states, required tags, security-group rules and Nginx health.
-6. A JSON compliance report is generated.
-7. A systemd timer executes the collector every 60 seconds.
-8. Browser JavaScript retrieves the latest JSON report every 10 seconds.
-9. The dashboard displays PASS or FAIL and updates automatically.
+The collector checks these required tags:
 
-## 3. Directory Structure
+- Project
+- Environment
+- Owner
+- ManagedBy
+
+Resources missing required tags are reported as non-compliant.
+
+## 6. Project Structure
 
 ```text
 Project-1-resource-compliance-dashboard/
-│
-├── terraform/
-│   ├── main.tf
-│   ├── variables.tf
-│   ├── locals.tf
-│   ├── outputs.tf
-│   └── modules/
-│       ├── network/
-│       └── compute/
-│
-├── ansible/
-│   ├── inventory/
-│   ├── roles/
-│   │   ├── baseline/
-│   │   └── dashboard/
-│   ├── site.yml
-│   └── dashboard.yml
-│
-├── scripts/
-│   └── collect_compliance.sh
-│
-├── dashboard/
-├── reports/
-├── screenshots/
-├── docs/
-├── report/
-├── ansible.cfg
-├── .gitignore
-└── README.md
+|
+|-- ansible/
+|   |-- inventory/
+|   |-- roles/
+|   |   |-- baseline/
+|   |   |-- dashboard/
+|   |-- site.yml
+|   |-- dashboard.yml
+|
+|-- dashboard/
+|
+|-- docs/
+|
+|-- evidence/
+|
+|-- report/
+|
+|-- reports/
+|
+|-- scripts/
+|   |-- collect_compliance.sh
+|   |-- deploy_ansible.sh
+|
+|-- terraform/
+|   |-- modules/
+|   |   |-- compute/
+|   |   |-- network/
+|   |-- main.tf
+|   |-- variables.tf
+|   |-- locals.tf
+|   |-- outputs.tf
+|
+|-- .gitignore
+|-- ansible.cfg
+|-- README.md
 ```
 
-## 4. Prerequisites
+Private configuration files, SSH keys, TLS private keys, Terraform state, and local environment files are excluded from Git.
 
-Before deployment, install or configure:
+## 7. Environment Preparation
 
-- AWS account with permission to create the required resources.
-- AWS CLI.
-- Terraform.
-- Ansible.
-- Python and the required Ansible AWS dependencies.
-- Git.
-- SSH key pair for EC2 access.
+The project requires:
 
-Configure AWS authentication and verify the account:
+- Terraform
+- AWS CLI
+- Python 3
+- Ansible
+- Boto3
+- Amazon AWS Ansible collection
+- Git
+- OpenSSL
+- SSH client
 
-```bash
-aws sts get-caller-identity
-```
+Python dependencies are installed in a virtual environment.
 
-The project uses the AWS Singapore region:
-
-```text
-ap-southeast-1
-```
-
-## 5. Terraform Deployment
-
-Navigate to the Terraform directory:
-
-```bash
-cd terraform
-```
-
-Create the local variable file named `terraform.tfvars` with the approved client IP addresses:
-
-```hcl
-dashboard_allowed_cidr = "YOUR_BROWSER_PUBLIC_IP/32"
-ssh_allowed_cidr       = "YOUR_CODESPACE_PUBLIC_IP/32"
-```
-
-The project uses an existing SSH key pair. Ensure its public key is available at the path configured by the Terraform compute module.
-
-Initialize Terraform:
-
-```bash
-terraform init
-```
-
-Format and validate the configuration:
-
-```bash
-terraform fmt -recursive
-terraform validate
-```
-
-Review the planned infrastructure:
-
-```bash
-terraform plan
-```
-
-Create the infrastructure:
-
-```bash
-terraform apply
-```
-
-Review the outputs:
-
-```bash
-terraform output
-```
-
-Check the managed resources:
-
-```bash
-terraform state list
-```
-
-Terraform creates the VPC, subnet, routing, security groups, IAM resources and EC2 instances.
-
-## 6. Ansible Configuration
-
-Return to the project root:
-
-```bash
-cd ..
-```
-
-Activate the Python virtual environment if one is configured:
+Activate the environment:
 
 ```bash
 source .venv/bin/activate
 ```
 
-Install required Python packages and the AWS collection if they are not already installed:
+Authenticate with AWS:
 
 ```bash
-python -m pip install boto3 botocore
-ansible-galaxy collection install amazon.aws
+aws login --remote --region ap-southeast-1
 ```
 
-### 6.1 Dynamic inventory
+Verify authentication:
 
-The project uses the `amazon.aws.aws_ec2` dynamic inventory plugin.
+```bash
+aws sts get-caller-identity
+```
 
-Managed inventory:
+## 8. Terraform Deployment
+
+Terraform is used to provision and manage AWS infrastructure.
+
+Initialize Terraform:
+
+```bash
+cd terraform
+terraform init
+```
+
+Format configuration files:
+
+```bash
+terraform fmt -recursive
+```
+
+Validate configuration:
+
+```bash
+terraform validate
+```
+
+Review the proposed infrastructure changes:
+
+```bash
+terraform plan
+```
+
+Deploy the infrastructure:
+
+```bash
+terraform apply
+```
+
+The Terraform deployment workflow also invokes the Ansible deployment script through the Terraform deployment resource. This automates server configuration after infrastructure provisioning.
+
+## 9. Ansible Configuration
+
+Ansible configures the EC2 instances using reusable roles and playbooks.
+
+The project uses Amazon EC2 dynamic inventory to discover instances based on their AWS tags.
+
+Check managed instances:
 
 ```bash
 ansible-inventory -i ansible/inventory/aws_ec2.aws_ec2.yml --graph
 ```
 
-Dashboard inventory:
+Check dashboard inventory:
 
 ```bash
 ansible-inventory -i ansible/inventory/aws_dashboard.aws_ec2.yml --graph
 ```
 
-The inventory filters instances using project, environment, role and running-state tags.
-
-### 6.2 Configure managed instances
-
-Run the baseline playbook:
+Check playbook syntax:
 
 ```bash
-ansible-playbook -i ansible/inventory/aws_ec2.aws_ec2.yml ansible/site.yml
+ansible-playbook ansible/site.yml --syntax-check
 ```
 
-This playbook:
+Ansible performs baseline configuration and installs the required dashboard components.
 
-- Installs Nginx.
-- Enables and starts the Nginx service.
-- Deploys an individual health page.
-- Verifies the health endpoint.
+## 10. Compliance Collector
 
-Run it again to verify idempotency:
+The Bash collector uses AWS CLI commands to retrieve information about in-scope EC2 instances.
+
+It checks:
+
+1. Required AWS tags.
+2. EC2 instance state.
+3. Unexpected public network access.
+4. Security group rules.
+5. HTTP health-check results.
+
+The collector generates a JSON report containing the collection timestamp, instance information, findings, and compliance results.
+
+The collector uses atomic report publishing so that incomplete collection results do not replace the last valid report. A completed compliance FAIL report is still published.
+
+### Compliance results
+
+- PASS: all required checks pass.
+- FAIL: one or more compliance checks fail.
+- Collection error: the collector cannot complete a valid collection.
+
+The collector returns exit code 0 for a compliant scan, a nonzero code for compliance violations, and a separate error code for collection failures.
+
+## 11. Automatic Scheduling
+
+Cron automatically executes the collector every minute.
+
+The scheduled job is configured on the dashboard server.
+
+This provides continuous monitoring without requiring the user to execute the collector manually.
+
+The dashboard retrieves updated information independently of the collector schedule.
+
+## 12. Nginx and HTTPS Security
+
+Nginx provides secure dashboard access.
+
+The configuration:
+
+- Redirects HTTP traffic to HTTPS.
+- Preserves the requested URL path and query string.
+- Serves dashboard pages over HTTPS.
+- Serves the JSON compliance report over HTTPS.
+- Uses a trusted certificate matching the dashboard address.
+- Keeps raw monitoring reports outside the public web root.
+
+The dashboard is accessed using HTTPS on port 443.
+
+## 13. Dashboard Features
+
+The dashboard provides:
+
+- AWS resource inventory.
+- EC2 instance identifiers.
+- Private IP addresses.
+- Instance states.
+- Required tag status.
+- Security group exposure findings.
+- HTTP health-check results.
+- Overall compliance status.
+- Collection timestamp.
+- Stale-data warning.
+
+JavaScript fetches the latest JSON report every 10 seconds without reloading the page.
+
+If the report is older than two minutes or fetching fails, the dashboard displays a stale-data warning.
+
+## 14. Testing and Verification
+
+The following tests were performed.
+
+### Test 1: Infrastructure deployment
+
+Terraform successfully provisioned the required AWS infrastructure.
+
+### Test 2: Ansible configuration
+
+Ansible successfully discovered and configured the managed instances and dashboard server.
+
+### Test 3: Initial compliance scan
+
+The collector discovered all three EC2 instances and generated an overall PASS report.
+
+### Test 4: Missing required tag
+
+The Owner tag was temporarily removed from a managed instance.
+
+The next scheduled scan detected the missing tag and reported FAIL.
+
+### Test 5: Compliance recovery
+
+The Owner tag was restored.
+
+A subsequent scheduled scan automatically reported PASS.
+
+### Test 6: HTTPS redirect
+
+HTTP requests were redirected to HTTPS while preserving the requested path and query string.
+
+### Test 7: Automatic dashboard refresh
+
+The dashboard timestamp updated automatically without a manual browser reload.
+
+### Test 8: Stale-data warning
+
+The collector scheduling service was temporarily paused and an old report was used for the test.
+
+The dashboard displayed a stale-data warning.
+
+After normal scheduling was restored and a fresh report was generated, the warning disappeared.
+
+### Test 9: Ansible repeatability
+
+The configuration playbooks were executed again to verify that the servers remained correctly configured without unintended changes.
+
+## 15. Security Measures
+
+The project follows these security practices:
+
+- Read-only AWS permissions for monitoring.
+- Restricted SSH access.
+- Restricted dashboard network access.
+- HTTPS dashboard communication.
+- Required resource tagging.
+- No AWS credentials committed to GitHub.
+- No SSH private keys committed to GitHub.
+- No TLS private keys committed to GitHub.
+- Terraform state and private variable files excluded from version control.
+- Raw monitoring reports kept outside the public web directory.
+
+## 16. Git and GitHub
+
+Git is used to track project development.
+
+The project source code is maintained in GitHub.
+
+The repository uses version control to preserve changes and support collaboration.
+
+Private credentials, keys, state files, and local configuration files are excluded using `.gitignore`.
+
+## 17. Fresh Codespace and Viva Demonstration
+
+To reproduce the deployment in a fresh Codespace:
+
+1. Open the GitHub repository in a new Codespace.
+2. Install or prepare the required tools.
+3. Restore the required private deployment files securely.
+4. Update network allowlist values for the new Codespace and browser IP addresses.
+5. Authenticate with AWS.
+6. Initialize Terraform.
+7. Run the deployment command.
+
+Main deployment command:
 
 ```bash
-ansible-playbook -i ansible/inventory/aws_ec2.aws_ec2.yml ansible/site.yml
+cd /workspaces/CC/Projects/Project-1-resource-compliance-dashboard/terraform && terraform apply
 ```
 
-### 6.3 Configure the dashboard
+The Terraform workflow provisions infrastructure and invokes Ansible configuration automatically.
+
+A fresh deployment must use a clean Terraform state. Do not restore an old state file after destroying the original AWS infrastructure.
+
+## 18. Troubleshooting
+
+### AWS authentication problem
+
+Verify authentication:
+
+```bash
+aws sts get-caller-identity
+```
+
+### Terraform initialization problem
 
 Run:
 
 ```bash
-ansible-playbook -i ansible/inventory/aws_dashboard.aws_ec2.yml ansible/dashboard.yml
+terraform init
 ```
 
-The dashboard role configures Nginx, HTTPS, dashboard pages, JavaScript, the Bash collector and systemd timer.
+### Ansible inventory problem
 
-## 7. Compliance Collection
-
-The Bash collector is deployed to the dashboard EC2 instance.
-
-Its main responsibilities are:
-
-- Retrieve EC2 inventory using AWS CLI.
-- Retrieve security-group rules.
-- Check the expected number of instances.
-- Verify required tags.
-- Check instance states.
-- Check permitted network ports.
-- Verify Nginx health on managed instances.
-- Generate a sanitized JSON report.
-- Preserve the previous valid report if collection fails.
-
-Required tags:
-
-| Tag | Expected value |
-|---|---|
-| Project | aws-resource-compliance-dashboard |
-| Environment | development |
-| Owner | ProjectOwner |
-| ManagedBy | Terraform |
-
-The collector runs automatically through a systemd timer every 60 seconds.
-
-Check the timer on the dashboard EC2 instance:
+Check:
 
 ```bash
-sudo systemctl status aws-compliance-collector.timer
+ansible-inventory -i ansible/inventory/aws_ec2.aws_ec2.yml --graph
 ```
 
-Check the latest service execution:
+### SSH connection problem
 
-```bash
-sudo systemctl status aws-compliance-collector.service
-```
+Verify the SSH key path and file permissions. Also check the Codespace IP allowlist in the Terraform variables.
 
-View collector logs:
+### Dashboard not updating
 
-```bash
-sudo journalctl -u aws-compliance-collector.service -n 30 --no-pager
-```
+Check the latest JSON report, collector log, cron service, and browser network access.
 
-The generated report is stored outside the public Nginx document root.
+### HTTPS problem
 
-## 8. Dashboard Access and Features
+Verify the dashboard certificate, certificate trust, and Nginx configuration.
 
-Open the dashboard using the public IP address shown by Terraform:
+## 19. AWS Cost Management
 
-```text
-https://YOUR_DASHBOARD_PUBLIC_IP/
-```
+AWS resources can incur charges while running.
 
-The dashboard provides:
+After project demonstration and submission:
 
-- EC2 instance inventory.
-- Instance IDs and private IP addresses.
-- Instance states.
-- Required tag information.
-- Exposed security-group ports.
-- Nginx health status.
-- Overall compliance status.
-- Last collection timestamp.
-- Automatic refresh and stale-report warning.
+1. Review the Terraform destroy plan.
+2. Destroy project-owned infrastructure.
+3. Verify that project-owned EC2 instances and networking resources have been removed.
+4. Check for leftover storage, public IP addresses, or other chargeable resources.
+5. Keep the project source code and encrypted private backup separately.
 
-### HTTPS configuration
+## 20. Project Limitations
 
-HTTP traffic is redirected to HTTPS using Nginx.
+- Monitoring is focused on the configured EC2 resources.
+- The collector runs once per minute.
+- Dashboard data is refreshed every 10 seconds.
+- The project performs read-only monitoring and does not automatically remediate violations.
+- Health checks depend on the configured HTTP endpoints.
 
-The project uses a self-signed lab certificate. The certificate must be trusted by the test browser to avoid certificate trust warnings. The private key must remain protected and must never be committed to Git.
+## 21. Expected Outcome
 
-## 9. Compliance Testing
+The completed system provides a centralized view of selected AWS resources and their compliance status.
 
-The dashboard was tested under normal, failed and recovered conditions.
+It automatically discovers resources, checks their configuration, detects compliance violations, and displays the latest results through a secure web dashboard.
 
-### Test 1: Normal operation
+## 22. Conclusion
 
-All three EC2 instances were running, required tags were present, security-group rules were compliant and Nginx was healthy.
+The AWS Resource Inventory and Compliance Dashboard demonstrates Infrastructure as Code, configuration management, automated monitoring, AWS security practices, and web-based reporting.
 
-Expected result: **PASS**
+Terraform provisions the infrastructure, Ansible configures the servers, Bash and AWS CLI perform compliance monitoring, and Nginx provides secure HTTPS access to the dashboard.
 
-### Test 2: Controlled violation
+The project demonstrates automated deployment, continuous compliance checks, violation detection, recovery verification, and live dashboard updates.
 
-Nginx was stopped on one managed EC2 instance.
+## 23. Project Information
 
-The scheduled collector detected the failed health check and updated the compliance report.
-
-Expected result: **FAIL**
-
-### Test 3: Remediation
-
-Nginx was restarted using Ansible.
-
-The next scheduled collection detected the restored health endpoint. The browser displayed the updated PASS result automatically.
-
-Expected result: **PASS**
-
-No manual page reload was required.
-
-## 10. Security Measures
-
-- Infrastructure is provisioned through Terraform.
-- SSH access is restricted to an approved client IP.
-- Dashboard HTTP access redirects to HTTPS.
-- Managed-instance HTTP health checks are restricted to the dashboard security group.
-- The dashboard uses an IAM read-only role for EC2 inventory access.
-- AWS credentials are not stored on the dashboard EC2 instance.
-- Private keys and certificates are excluded from Git.
-- Terraform state and real variable files are excluded from Git.
-- The compliance dashboard is read-only and does not modify AWS resources.
-
-## 11. Git and Version Control
-
-The project uses feature branches and pull requests.
-
-Implemented feature branches:
-
-- `feature/project-structure-security`
-- `feature/terraform-infrastructure`
-- `feature/ansible-configuration`
-- `feature/project-documentation`
-
-Changes are reviewed and merged into `main` through GitHub pull requests.
-
-## 12. Troubleshooting
-
-| Problem | Suggested check |
-|---|---|
-| Terraform authentication failure | Run `aws sts get-caller-identity` |
-| Terraform validation failure | Run `terraform fmt -recursive` and `terraform validate` |
-| Ansible cannot find instances | Check dynamic inventory and AWS region |
-| SSH connection failure | Check SSH key and security-group source IP |
-| Nginx health check fails | Check `systemctl status nginx` on the managed instance |
-| Dashboard unavailable | Check Nginx service and EC2 security-group rules |
-| Compliance report becomes stale | Check systemd timer and collector logs |
-| Dashboard shows FAIL | Inspect the compliance report and remediate the reported violation |
-
-## 13. AWS Cleanup
-
-After capturing all required screenshots and completing the report, destroy the Terraform-managed infrastructure.
-
-Navigate to the Terraform directory:
-
-```bash
-cd terraform
-```
-
-Review the destroy plan:
-
-```bash
-terraform plan -destroy
-```
-
-Destroy the resources:
-
-```bash
-terraform destroy
-```
-
-Confirm that Terraform-managed resources have been removed:
-
-```bash
-terraform state list
-```
-
-Also verify in AWS that no project-related EC2 instances, volumes, security groups, key pairs or other chargeable resources remain.
-
-Do not delete the project source code, screenshots or sanitized report evidence.
-
-## 14. Project Status
-
-**Implementation and live testing completed.**
-
-The Terraform infrastructure, Ansible configuration, automated Bash collector, scheduled compliance checks and live HTTPS dashboard have been deployed and tested.
-
-The controlled violation and remediation test successfully demonstrated automatic FAIL and PASS transitions.
-
+**Project:** AWS Resource Inventory and Compliance Dashboard
+**Cloud Provider:** Amazon Web Services
+**Region:** Asia Pacific (Singapore) — ap-southeast-1
+**Infrastructure Tool:** Terraform
+**Configuration Tool:** Ansible
+**Monitoring:** Bash and AWS CLI
+**Web Server:** Nginx
+**Dashboard:** HTML, CSS, and JavaScript

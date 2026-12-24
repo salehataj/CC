@@ -1,4 +1,3 @@
-
 variable "aws_region" {
   description = "AWS region for all project resources"
   type        = string
@@ -42,7 +41,6 @@ variable "managed_by" {
 variable "ssh_allowed_cidr" {
   description = "Public IP allowed to SSH into the EC2 instances"
   type        = string
-  default     = "4.240.18.225/32"
 
   validation {
     condition     = can(cidrhost(var.ssh_allowed_cidr, 0))
@@ -53,7 +51,6 @@ variable "ssh_allowed_cidr" {
 variable "dashboard_allowed_cidr" {
   description = "Client CIDR allowed to access the dashboard over HTTP and HTTPS"
   type        = string
-  default     = "0.0.0.0/0"
 
   validation {
     condition     = can(cidrhost(var.dashboard_allowed_cidr, 0))

@@ -216,6 +216,8 @@ function updateFreshness(data) {
 
     if (Number.isNaN(collectedAt.getTime())) {
         setText("freshness", "INVALID TIMESTAMP");
+        const freshness = getElement("freshness");
+        if (freshness) freshness.className = "fail";
         return;
     }
 
@@ -287,6 +289,8 @@ async function loadDashboard() {
         }
 
         setText("freshness", "DATA UNAVAILABLE");
+        const freshness = getElement("freshness");
+        if (freshness) freshness.className = "fail";
     }
 }
 
