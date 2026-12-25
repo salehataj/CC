@@ -1,0 +1,21 @@
+
+# Terraform working directory
+.terraform/
+
+# Terraform state files
+*.tfstate
+*.tfstate.*
+
+# Terraform plans
+*.tfplan
+
+# Local Terraform variables
+*.tfvars
+*.tfvars.json
+
+# SSH private keys and certificates
+*.pem
+*.key
+
+# Terraform generated outputs
+outputs.json
